@@ -683,6 +683,11 @@ export function filterHiddenRows(rows, hiddenWorkspaceIds) {
   return rows.filter((row) => !hidden.has(row?.workspace?.workspaceId));
 }
 
+/** Apply the same visibility scope as the sidebar: focus group, then hidden workspaces. */
+export function scopeSessionRows(rows, prefs) {
+  return filterHiddenRows(filterRowsByFocus(rows, prefs), prefs?.hiddenWorkspaceIds);
+}
+
 /**
  * Path-based variant for rows that are not attached to a workspace yet, such as
  * search hits for sessions outside the current snapshot.

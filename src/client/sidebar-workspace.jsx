@@ -23,6 +23,7 @@ import {
   renameFocusGroup,
   restrictWorkspaces,
   restrictWorkspacesToIds,
+  scopeSessionRows,
   sessionTitle,
   splitSections,
   statusLabelKey,
@@ -146,6 +147,7 @@ export function SidebarWorkspacePane({
   pickDirectory,
   searchSessions,
   openPanel,
+  openInExplorer,
 }) {
   const prefs = usePrefs();
   const glowFor = (row) =>
@@ -337,7 +339,7 @@ export function SidebarWorkspacePane({
     // rows are rendered too.
     const rows = annotateRows(built, statuses);
     const visible = prefs.showSubagents ? rows : rows.filter((row) => row.session.origin !== 'subagent');
-    return filterHiddenRows(filterRowsByFocus(visible, prefs), prefs.hiddenWorkspaceIds).filter(
+    return scopeSessionRows(visible, prefs).filter(
       (row) => !trashIds.has(row.session.id) && !archivedSet.has(row.session.id),
     );
   }, [
@@ -749,6 +751,11 @@ export function SidebarWorkspacePane({
         <button type="button" role="menuitem" onClick={() => { closeMenus(); copyId(row); }}>
           {t('action.copyId')}
         </button>
+        {row.session.cwd ? (
+          <button type="button" role="menuitem" onClick={() => { closeMenus(); run(() => openInExplorer(row.session.cwd)); }}>
+            {t('action.reveal')}
+          </button>
+        ) : null}
         {archivedRow ? (
           <>
             <button type="button" role="menuitem" onClick={() => { closeMenus(); run(() => unarchiveSession(row.session.id), 'toast.restored', { n: 1 }); }}>
@@ -783,6 +790,11 @@ export function SidebarWorkspacePane({
       <button type="button" role="menuitem" className="dsv-danger" onClick={() => { closeMenus(); setDialog({ kind: 'deleteWorkspace', workspace }); }}>
         {t('action.deleteWorkspace')}
       </button>
+      {workspace.path ? (
+        <button type="button" role="menuitem" onClick={() => { closeMenus(); run(() => openInExplorer(workspace.path)); }}>
+          {t('action.reveal')}
+        </button>
+      ) : null}
       <span className="dsv-menuDivider" role="separator" />
       <GroupCascade
         t={t}

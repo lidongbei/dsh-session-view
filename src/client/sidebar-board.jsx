@@ -96,9 +96,51 @@ export function SidebarHost({
       region.style.overflow = '';
       region.style.minHeight = '';
       region.style.height = '';
+      region.style.maxHeight = '';
     };
 
-    const apply = () => {
+    // dsh >= 0.2.2 lays the sidebar scroll area out as a grid whose rows/columns
+    // are explicit (rail gutter 4px, nav, gap, region). A node inserted after the
+    // nav without a placement is auto-placed into the 4x8 gutter, so the pane
+    // collapses to nothing. Mirror the region's own placement instead: the grid
+    // then sizes the cell from our content exactly like the native region.
+    const placeHost = () => {
+      const parent = host.parentElement;
+      if (!parent || !region || !region.isConnected) {
+        host.classList.remove('dsv-boardHost--grid');
+        host.style.gridColumn = '';
+        host.style.gridRow = '';
+        return;
+      }
+      const layout = getComputedStyle(parent);
+      const cell = getComputedStyle(region);
+      if (layout.display === 'grid' && cell.gridColumn !== 'auto' && cell.gridRow !== 'auto') {
+        host.classList.add('dsv-boardHost--grid');
+        host.style.gridColumn = cell.gridColumn;
+        host.style.gridRow = cell.gridRow;
+        return;
+      }
+      host.classList.remove('dsv-boardHost--grid');
+      host.style.gridColumn = '';
+      host.style.gridRow = '';
+    };
+
+    // dsh >= 0.2.2 wraps region children in `display: contents` nodes, so the
+    // SSH panel is no longer a direct child of `.regionArea`. Flatten those
+    // wrappers to see the real flex items of the region.
+    const flattenContents = (root) => {
+      const items = [];
+      const visit = (el) => {
+        for (const child of el.children) {
+          if (getComputedStyle(child).display === 'contents') visit(child);
+          else items.push(child);
+        }
+      };
+      visit(root);
+      return items;
+    };
+
+    const applyLayout = () => {
       const nav = region.parentElement?.querySelector('nav') ?? region.previousElementSibling;
       if (!active) {
         restoreRegion();
@@ -109,22 +151,24 @@ export function SidebarHost({
         return;
       }
 
-      const ssh = region.querySelector(':scope > .dsh-ssh-sidebar');
+      const ssh = region.querySelector('.dsh-ssh-sidebar');
       if (ssh) {
-        if (host.parentElement !== region || host.previousElementSibling !== ssh) {
-          region.insertBefore(host, ssh.nextSibling);
-        }
+        if (host.parentElement !== region) region.appendChild(host);
         host.classList.add('dsv-boardHost--inline');
-        for (const node of region.children) {
-          if (node === ssh || node === host || node.hasAttribute(HIDDEN)) continue;
+        for (const node of flattenContents(region)) {
+          if (node === host || node === ssh || node.contains(ssh) || node.contains(host)) continue;
           node.setAttribute(HIDDEN, node.style.display);
           node.style.display = 'none';
         }
+        ssh.style.display = '';
         region.style.display = '';
         region.style.flex = '1 1 auto';
         region.style.overflow = 'visible';
         region.style.minHeight = '0';
         region.style.height = 'auto';
+        // The region is a max-content grid row; without a cap the pane would
+        // grow with the session list and push the panel navigation away.
+        region.style.maxHeight = getComputedStyle(region.parentElement).display === 'grid' ? '100cqh' : '';
         host.style.flex = '1 1 auto';
         host.style.height = 'auto';
         return;
@@ -136,6 +180,11 @@ export function SidebarHost({
       region.style.display = 'none';
       host.style.flex = '1 1 auto';
       host.style.height = 'auto';
+    };
+
+    const apply = () => {
+      applyLayout();
+      placeHost();
     };
 
     apply();

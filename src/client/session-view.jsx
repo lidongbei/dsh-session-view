@@ -11,9 +11,11 @@ import {
   formatRelativeTime,
   flattenWorkspaceGroups,
   groupStatus,
+  focusGroupById,
   isStaleSessionError,
   matchesQuery,
   pendingLabelKey,
+  scopeSessionRows,
   splitSections,
   statusLabelKey,
   trashRows,
@@ -77,6 +79,7 @@ export function SessionView({
   unpinSession,
   archiveSession,
   unarchiveSession,
+  openInExplorer,
 }) {
   const prefs = useSyncExternalStore(subscribePrefs, getPrefs, getPrefs);
   const sessions = useSessions((state) => state);
@@ -182,8 +185,10 @@ export function SessionView({
     // them: subagent sessions are execution detail, not management rows.
     const annotatedRows = annotateRows(rows, statuses);
     const visible = prefs.showSubagents ? annotatedRows : annotatedRows.filter((row) => row.session.origin !== 'subagent');
-    return visible.filter((row) => !trashedIds.has(row.session.id) && !staleIds.has(row.session.id));
-  }, [sessions, statuses, workspaces, prefs.showSubagents, trashedIds, staleIds]);
+    return scopeSessionRows(visible, prefs).filter(
+      (row) => !trashedIds.has(row.session.id) && !staleIds.has(row.session.id),
+    );
+  }, [sessions, statuses, workspaces, prefs, trashedIds, staleIds]);
 
   const sessionGroupItems = useMemo(
     () => annotated.map((row) => ({
@@ -226,16 +231,18 @@ export function SessionView({
   const archivedAll = useMemo(() => {
     const all = archivedRows(sessions, workspaces?.archivedSessionIds, workspaces)
       .filter((row) => !trashedIds.has(row.session.id) && !staleIds.has(row.session.id));
-    return prefs.showSubagents ? all : all.filter((row) => row.session.origin !== 'subagent');
-  }, [sessions, workspaces, prefs.showSubagents, trashedIds, staleIds]);
+    const visible = prefs.showSubagents ? all : all.filter((row) => row.session.origin !== 'subagent');
+    return scopeSessionRows(visible, prefs);
+  }, [sessions, workspaces, prefs, trashedIds, staleIds]);
   const archived = useMemo(
     () => filterRows(archivedAll, { query, workspaceId, status: ALL }),
     [archivedAll, query, workspaceId],
   );
   const trashedAll = useMemo(() => {
     const all = trashRows(trash.items, sessions?.byId, workspaces);
-    return prefs.showSubagents ? all : all.filter((row) => row.session.origin !== 'subagent');
-  }, [trash.items, sessions?.byId, workspaces, prefs.showSubagents]);
+    const visible = prefs.showSubagents ? all : all.filter((row) => row.session.origin !== 'subagent');
+    return scopeSessionRows(visible, prefs);
+  }, [trash.items, sessions?.byId, workspaces, prefs]);
   const trashed = useMemo(
     () => filterRows(trashedAll.filter((row) => !staleIds.has(row.session.id)), { query, workspaceId, status: ALL }),
     [trashedAll, query, workspaceId, staleIds],
@@ -765,6 +772,10 @@ export function SessionView({
               ]
             : [['all', t('section.all'), activeRows]];
 
+  const focusGroup = focusGroupById(prefs);
+  const hiddenCount = Array.isArray(prefs.hiddenWorkspaceIds) ? prefs.hiddenWorkspaceIds.length : 0;
+  const scopeActive = Boolean(focusGroup) || hiddenCount > 0;
+
   const tabCounts = {
     active: annotated.length,
     archived: archived.length,
@@ -1040,6 +1051,7 @@ export function SessionView({
         workspaces={workspaces}
         onChange={setPrefs}
         onClose={() => {}}
+        onReveal={openInExplorer}
         embedded
       />
     </section>
@@ -1385,6 +1397,23 @@ export function SessionView({
 
         {workspaces?.state === 'error' && <div className="dsv-banner">{t('error.workspaces')}</div>}
 
+        {scopeActive && tab !== 'workspaces' && (
+          <div className="dsv-scopeBanner" role="status">
+            <span>
+              {focusGroup
+                ? t('scope.focus', { name: focusGroup.name })
+                : t('scope.hidden', { n: hiddenCount })}
+            </span>
+            <button
+              type="button"
+              className="dsv-btn dsv-btnSm"
+              onClick={() => setPrefs({ hiddenWorkspaceIds: [], focusGroupId: null })}
+            >
+              {t('scope.reset')}
+            </button>
+          </div>
+        )}
+
         {tab === 'workspaces' ? (
           workspaceFilterPage
         ) : tab === 'sessionGroups' ? (
@@ -1394,7 +1423,9 @@ export function SessionView({
         ) : empty ? (
           <div className="dsv-empty">{emptyNode}</div>
         ) : (
-          sectionList.map(([key, title, rows, path]) => renderSection(key, title, rows, manage && groupWorkspaces && tab === 'active', path))
+          <>
+            {sectionList.map(([key, title, rows, path]) => renderSection(key, title, rows, manage && groupWorkspaces && tab === 'active', path))}
+          </>
         )}
       </div>
       </div>

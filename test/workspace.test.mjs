@@ -11,6 +11,7 @@ import {
   groupByWorkspace,
   limitRows,
   moveId,
+  scopeSessionRows,
   sessionTitle,
   watermarkLimit,
   workspaceByPath,
@@ -318,4 +319,22 @@ test('groupStatus aggregates pending over running over done', () => {
   assert.equal(groupStatus([{ status: 'done' }, { status: 'running' }]), 'running');
   assert.equal(groupStatus([{ status: 'running' }, { status: 'pending' }]), 'pending');
   assert.equal(groupStatus([{ status: 'idle', runningChildren: 1 }]), 'running');
+});
+
+test('scopeSessionRows applies focus group then hidden workspaces', () => {
+  const prefs = {
+    focusGroups: [{ id: 'f', name: 'F', workspaceIds: ['w1', 'w2'] }],
+    focusGroupId: 'f',
+    hiddenWorkspaceIds: ['w2'],
+  };
+  const rows = [
+    { workspace: { workspaceId: 'w1' } },
+    { workspace: { workspaceId: 'w2' } },
+    { workspace: { workspaceId: 'w3' } },
+  ];
+  assert.deepEqual(
+    scopeSessionRows(rows, prefs).map((row) => row.workspace.workspaceId),
+    ['w1'],
+  );
+  assert.equal(scopeSessionRows(rows, {}), rows, 'no scope returns the same array');
 });

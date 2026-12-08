@@ -126,18 +126,33 @@ test('trash/purge deletes the derived directory and clears the index entry', asy
   ctx.cleanup?.();
 });
 
-test('trash/purge refuses a live session and keeps its files', async () => {
+test('trash/purge detaches an idle live session and deletes it', async () => {
   const root = await makeRoot();
-  const id = 'session-live';
-  const cwd = 'D:\\AI\\live';
+  const id = 'session-live-idle';
+  const cwd = 'D:/AI/live';
   const dir = await seedSession(root, id, cwd);
   const { ctx, routes } = makeCtx(root, { id, cwd }, { live: true });
   apply(ctx);
 
   const result = await call(routes, '/session-view/trash/purge', { sessionIds: [id] });
   assert.equal(result.status, 200);
+  assert.deepEqual(result.data.purged, [id]);
+  assert.equal(await exists(dir), false);
+  ctx.cleanup?.();
+});
+
+test('trash/purge refuses a running session and keeps its files', async () => {
+  const root = await makeRoot();
+  const id = 'session-live-running';
+  const cwd = 'D:/AI/live';
+  const dir = await seedSession(root, id, cwd);
+  const { ctx, routes } = makeCtx(root, { id, cwd }, { live: true, running: true });
+  apply(ctx);
+
+  const result = await call(routes, '/session-view/trash/purge', { sessionIds: [id] });
+  assert.equal(result.status, 200);
   assert.equal(result.data.purged.length, 0);
-  assert.match(result.data.failed[0].error, /无法彻底删除/);
+  assert.match(result.data.failed[0].error, /正在运行/);
   assert.equal(await exists(dir), true);
   ctx.cleanup?.();
 });

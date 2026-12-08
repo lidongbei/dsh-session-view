@@ -30,7 +30,7 @@ test('built client bundle registers the panel and forwards openSession', async (
     throw new Error(`unexpected require: ${id}`);
   });
   assert.equal(typeof exported.apply, 'function');
-  assert.deepEqual([...exported.inject], ['slots', 'locale', 'uiWorkspace', 'layout', 'sessions', 'workspaces']);
+  assert.deepEqual([...exported.inject], ['slots', 'locale', 'uiWorkspace', 'layout', 'sessions', 'workspaces', 'remote', 'remote.session']);
 
   const registrations = [];
   const injected = [];

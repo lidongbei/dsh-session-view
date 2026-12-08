@@ -45,3 +45,5 @@ export function restoreTrash(sessionIds) {
 export function purgeTrash(sessionIds, force = false) {
   return request('/session-view/trash/purge', { method: 'POST', body: { sessionIds, force } });
 }
+
+/** Open a directory in the system file manager. */

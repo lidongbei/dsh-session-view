@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-view",
-  "version": "0.12.32",
+  "version": "0.12.38",
   "description": "Session-first workspace view for the DSH sidebar",
   "license": "MIT",
   "author": "lidongbei",
@@ -84,7 +84,8 @@
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-session",
-        "@deepseek-ai/dsh-client-ui-workspace"
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-api-session-controller"
       ]
     }
   },

@@ -3,6 +3,19 @@
  * Every color comes from the Host theme so the panel follows light/dark.
  */
 export const STYLES = `
+.dsv-scopeBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
 .dsv-page {
   height: 100%;
   display: flex;
@@ -755,6 +768,10 @@ export const STYLES = `
   margin: 0;
 }
 .dsv-boardHost[hidden] { display: none; }
+/* dsh >= 0.2.2: the host sits in the grid cell the native workspace region used.
+   One shell viewport tall, like the native section, so the pane scrolls itself
+   instead of pushing the panel navigation away. */
+.dsv-boardHost--grid { max-height: 100cqh; }
 .dsv-boardHost--inline .dsv-side { margin-right: 0; }
 .dsv-workarea {
   display: flex;

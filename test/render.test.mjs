@@ -12,6 +12,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SessionView } from ${JSON.stringify(resolve(root, 'src/client/session-view.jsx'))};
 import { zh } from ${JSON.stringify(resolve(root, 'src/client/locales.js'))};
+import { setPrefs, resetPrefs } from ${JSON.stringify(resolve(root, 'src/client/prefs.js'))};
 
 const t = (key, params) => {
   const template = zh[key] ?? key;
@@ -51,7 +52,9 @@ const props = {
   openSession: () => {},
 };
 
+if (globalThis.__DSV_HIDDEN) setPrefs({ hiddenWorkspaceIds: ['w1'] });
 globalThis.__DSV_HTML = renderToStaticMarkup(React.createElement(SessionView, props));
+if (globalThis.__DSV_HIDDEN) resetPrefs();
 `;
 
 test('SessionView renders status colors and hides subagent rows', async () => {
@@ -100,6 +103,35 @@ test('SessionView renders status colors and hides subagent rows', async () => {
     assert.ok(html.includes('aria-label="工作区"'), 'missing translated workspace label');
     assert.ok(html.indexOf('Parent task') >= 0);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SessionView applies hidden workspace scope and explains it', async () => {
+  const dir = await mkdtemp(join(root, 'test', '.render-'));
+  const outfile = join(dir, 'fixture.mjs');
+  globalThis.__DSV_HIDDEN = true;
+  try {
+    await build({
+      stdin: { contents: fixture, resolveDir: root, sourcefile: 'session-view.fixture.jsx', loader: 'jsx' },
+      outfile,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      jsx: 'automatic',
+      external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/server'],
+      legalComments: 'none',
+      logLevel: 'silent',
+    });
+    await import(pathToFileURL(outfile).href);
+    const html = globalThis.__DSV_HTML;
+    delete globalThis.__DSV_HTML;
+    assert.ok(html.includes('已隐藏 1 个工作区'), 'scope banner must explain hidden workspaces');
+    assert.ok(html.includes('全部显示'), 'scope banner must offer reset');
+    assert.ok(!html.includes('Parent task'), 'sessions of hidden workspaces must be filtered out');
+    assert.ok(html.includes('0 个会话'), 'count must follow the shared scope');
+  } finally {
+    delete globalThis.__DSV_HIDDEN;
     await rm(dir, { recursive: true, force: true });
   }
 });

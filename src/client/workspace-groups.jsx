@@ -207,7 +207,7 @@ function TreeRow({
   );
 }
 
-export function WorkspaceGroupsDialog({ t, prefs, workspaces, onChange, onClose, embedded = false }) {
+export function WorkspaceGroupsDialog({ t, prefs, workspaces, onChange, onClose, embedded = false, onReveal }) {
   const groups = prefs.workspaceGroups ?? [];
   const orders = prefs.workspaceGroupOrders ?? {};
   const assignments = prefs.workspaceAssignments ?? {};
@@ -222,6 +222,7 @@ export function WorkspaceGroupsDialog({ t, prefs, workspaces, onChange, onClose,
   const [dragState, setDragState] = useState(null);
   const [dropState, setDropState] = useState(null);
   const [menu, setMenu] = useState(null);
+  const [revealError, setRevealError] = useState('');
 
   const tree = useMemo(
     () => buildGroupTree(groups, orders, assignments, workspaces),
@@ -504,6 +505,7 @@ export function WorkspaceGroupsDialog({ t, prefs, workspaces, onChange, onClose,
               <button type="button" role="menuitem" className="dsv-danger" onClick={() => { setDeleting(menu.id); setMenu(null); }}>{t('dialog.delete')}</button>
             </>
           ) : (
+            <>
             <GroupCascade
               t={t}
               groups={groups}
@@ -519,8 +521,30 @@ export function WorkspaceGroupsDialog({ t, prefs, workspaces, onChange, onClose,
                 setMenu(null);
               }}
             />
+            {workspaces?.find?.((item) => item.workspaceId === menu.id)?.path ? (
+              <>
+                <span className="dsv-menuDivider" role="separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = workspaces.find((item) => item.workspaceId === menu.id)?.path;
+                    setMenu(null);
+                    setRevealError('');
+                    onReveal(target).catch((error) => setRevealError(t('toast.revealFailed', { message: errorMessage(error) })));
+                  }}
+                >
+                  {t('action.reveal')}
+                </button>
+              </>
+            ) : null}
+            </>
           )}
         </div>
+      )}
+
+      {revealError && (
+        <p className="dsv-hint dsv-dangerText" role="status">{revealError}</p>
       )}
 
       {deleting && (

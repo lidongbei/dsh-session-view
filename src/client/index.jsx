@@ -8,7 +8,7 @@ export const PANEL_ID = 'dsh-session-view';
 const NS = PANEL_ID;
 
 /** Services needed by this UI contribution. */
-export const inject = ['slots', 'locale', 'uiWorkspace', 'layout', 'sessions', 'workspaces'];
+export const inject = ['slots', 'locale', 'uiWorkspace', 'layout', 'sessions', 'workspaces', 'remote', 'remote.session'];
 
 export function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-session-view: dictionaries');
@@ -37,7 +37,14 @@ export function apply(ctx) {
     insertWorkspaceBefore: (workspaceId, beforeWorkspaceId) => ctx.workspaces.insertBefore(workspaceId, beforeWorkspaceId),
   };
 
+  const openInExplorer = async (target) => {
+    const result = await ctx.remote.session.openWorkspacePath({ path: target });
+    if (!result?.ok) throw new Error(result?.error?.message ?? 'open failed');
+    return result.value;
+  };
+
   const paneActions = {
+    openInExplorer,
     openSession: (target) => ui.openSession(target),
     openWorkspace: (workspaceId, options) => ui.openWorkspace(workspaceId, options),
     pinSession: (sessionId) => ui.pinSession(sessionId),
@@ -67,6 +74,7 @@ export function apply(ctx) {
           unpinSession: paneActions.unpinSession,
           archiveSession: paneActions.archiveSession,
           unarchiveSession: paneActions.unarchiveSession,
+          openInExplorer: paneActions.openInExplorer,
         }),
       },
       SessionView,
