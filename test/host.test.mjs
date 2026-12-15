@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -253,5 +253,55 @@ test('trash/restore only drops ids that were restored', async () => {
 
   const listed = await call(routes, '/session-view/trash');
   assert.deepEqual(listed.data.items.map((item) => item.sessionId), [bad]);
+  ctx.cleanup?.();
+});
+
+test('trash prunes an entry whose session was resumed after it was trashed', async () => {
+  await rm(TRASH_FILE, { force: true });
+  const root = await makeRoot();
+  const id = 'session-reused';
+  const cwd = 'D:/AI/reused';
+  const dir = await seedSession(root, id, cwd);
+  const longAgo = new Date(Date.now() - 10 * 60_000);
+  await utimes(join(dir, 'session.v1.jsonl'), longAgo, longAgo);
+  await writeFile(TRASH_FILE, JSON.stringify({
+    version: 1,
+    items: [{ sessionId: id, title: '', cwd, deletedAt: Date.now() - 20 * 60_000 }],
+  }));
+  const { ctx, routes } = makeCtx(root, undefined);
+  apply(ctx);
+
+  const listed = await call(routes, '/session-view/trash');
+  assert.deepEqual(listed.data.items, []);
+  const onDisk = JSON.parse(await readFile(TRASH_FILE, 'utf8'));
+  assert.deepEqual(onDisk.items.map((item) => item.sessionId), [id]);
+
+  const purged = await call(routes, '/session-view/trash/purge', { sessionIds: [id] });
+  assert.equal(purged.status, 200);
+  assert.equal(purged.data.purged.length, 0);
+  assert.match(purged.data.failed[0].error, /重新使用/);
+  assert.equal(await exists(join(dir, 'session.v1.jsonl')), true);
+  ctx.cleanup?.();
+});
+
+test('trash keeps an entry whose log predates the trash record', async () => {
+  await rm(TRASH_FILE, { force: true });
+  const root = await makeRoot();
+  const id = 'session-idle';
+  const cwd = 'D:/AI/idle';
+  const dir = await seedSession(root, id, cwd);
+  const longAgo = new Date(Date.now() - 30 * 60_000);
+  await utimes(join(dir, 'session.v1.jsonl'), longAgo, longAgo);
+  await writeFile(TRASH_FILE, JSON.stringify({
+    version: 1,
+    items: [{ sessionId: id, title: '', cwd, deletedAt: Date.now() - 10 * 60_000 }],
+  }));
+  const { ctx, routes } = makeCtx(root, undefined);
+  apply(ctx);
+
+  const listed = await call(routes, '/session-view/trash');
+  assert.deepEqual(listed.data.items.map((item) => item.sessionId), [id]);
+  const onDisk = JSON.parse(await readFile(TRASH_FILE, 'utf8'));
+  assert.deepEqual(onDisk.items.map((item) => item.sessionId), [id]);
   ctx.cleanup?.();
 });

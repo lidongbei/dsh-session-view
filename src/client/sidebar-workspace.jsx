@@ -15,6 +15,7 @@ import {
   flattenWorkspaceGroups,
   focusGroupById,
   focusIncludesPath,
+  hiddenByTrash,
   formatRelativeTime,
   groupByWorkspace,
   moveId,
@@ -340,7 +341,7 @@ export function SidebarWorkspacePane({
     const rows = annotateRows(built, statuses);
     const visible = prefs.showSubagents ? rows : rows.filter((row) => row.session.origin !== 'subagent');
     return scopeSessionRows(visible, prefs).filter(
-      (row) => !trashIds.has(row.session.id) && !archivedSet.has(row.session.id),
+      (row) => !hiddenByTrash(row, trashIds) && !archivedSet.has(row.session.id),
     );
   }, [
     sessions,
@@ -547,7 +548,7 @@ export function SidebarWorkspacePane({
     if (prefs.archivedFilter === 'hide') return [];
     const rows = archivedRows(sessions, workspaces?.archivedSessionIds, workspaces);
     const visible = prefs.showSubagents ? rows : rows.filter((row) => row.session.origin !== 'subagent');
-    const kept = filterRowsByFocus(visible.filter((row) => !trashIds.has(row.session.id)), prefs);
+    const kept = filterRowsByFocus(visible.filter((row) => !hiddenByTrash(row, trashIds)), prefs);
     return query.trim() ? filterRows(kept, { query: query.trim() }) : kept;
   }, [sessions, workspaces?.archivedSessionIds, prefs.archivedFilter, prefs.showSubagents, prefs.focusGroups, prefs.focusGroupId, query, trashIds]);
 

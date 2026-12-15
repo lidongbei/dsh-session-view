@@ -9,6 +9,7 @@ import {
   countByStatus,
   filterRows,
   formatRelativeTime,
+  hiddenByTrash,
   matchesQuery,
   pendingLabelKey,
   resolveStatus,
@@ -168,6 +169,16 @@ test('formatRelativeTime covers each threshold', () => {
   assert.deepEqual(formatRelativeTime(now - 60 * 86_400_000, now), { key: 'time.monthsAgo', n: 2 });
   assert.deepEqual(formatRelativeTime(now - 800 * 86_400_000, now), { key: 'time.yearsAgo', n: 2 });
   assert.deepEqual(formatRelativeTime(0, now), { key: 'time.unknown' });
+});
+
+test('hiddenByTrash never hides the session open in the main view', () => {
+  const row = { session: summary('session-a') };
+  const trashIds = new Set(['session-a']);
+  assert.equal(hiddenByTrash(row, trashIds), true);
+  assert.equal(hiddenByTrash({ session: summary('session-a', { retainedBy: { mainView: 1 } }) }, trashIds), false);
+  assert.equal(hiddenByTrash({ session: summary('session-b') }, trashIds), false);
+  assert.equal(hiddenByTrash(undefined, trashIds), false);
+  assert.equal(hiddenByTrash(row, new Set()), false);
 });
 
 test('titles and workspace labels degrade deterministically', () => {

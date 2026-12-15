@@ -12,6 +12,7 @@ import {
   flattenWorkspaceGroups,
   groupStatus,
   focusGroupById,
+  hiddenByTrash,
   isStaleSessionError,
   matchesQuery,
   pendingLabelKey,
@@ -186,7 +187,7 @@ export function SessionView({
     const annotatedRows = annotateRows(rows, statuses);
     const visible = prefs.showSubagents ? annotatedRows : annotatedRows.filter((row) => row.session.origin !== 'subagent');
     return scopeSessionRows(visible, prefs).filter(
-      (row) => !trashedIds.has(row.session.id) && !staleIds.has(row.session.id),
+      (row) => !hiddenByTrash(row, trashedIds) && !staleIds.has(row.session.id),
     );
   }, [sessions, statuses, workspaces, prefs, trashedIds, staleIds]);
 

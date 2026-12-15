@@ -350,6 +350,20 @@ export function topRows(rows, limit) {
 }
 
 /** Turn host trash records into renderable rows, preferring live summaries. */
+/**
+ * Whether the trash index must hide a row.
+ *
+ * A session open in the main view is never hidden: DSH reuses a blank
+ * workspace session for the next "new session", so a trashed id can come back
+ * as the active session before the host prunes the stale entry — hiding it
+ * then makes a live conversation look lost.
+ */
+export function hiddenByTrash(row, trashIds) {
+  if (!row?.session?.id || typeof trashIds?.has !== 'function') return false;
+  if (!trashIds.has(row.session.id)) return false;
+  return !((row.session.retainedBy?.mainView ?? 0) > 0);
+}
+
 export function trashRows(items, byId = {}, workspaces) {
   const latest = new Map();
   for (const item of items ?? []) {
